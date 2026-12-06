@@ -24,7 +24,9 @@ Unicode true
   !error "REPO_DIR must be defined (repository root, absolute path)"
 !endif
 
-!mkdir "${REPO_DIR}\installer\out"
+; NSIS 没有编译期的 !mkdir 指令，这里用 !system 调用 cmd 建目录，
+; 保证 CI 与本地直接执行 makensis 时输出目录都存在。
+!system 'if not exist "${REPO_DIR}\installer\out" mkdir "${REPO_DIR}\installer\out"'
 OutFile "${REPO_DIR}\installer\out\${APP_NAME}_${APP_VERSION}_x64.exe"
 InstallDir "$PROGRAMFILES64\${APP_NAME}"
 InstallDirRegKey HKLM "${UNINST_KEY}" "InstallLocation"
