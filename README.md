@@ -53,7 +53,7 @@ dotnet run --project SvcForge/SvcForge.csproj
 
 ```powershell
 dotnet publish SvcForge/SvcForge.csproj -c Release -r win-x64 --self-contained true -o publish
-makensis /DAPP_VERSION=0.1.0.0 /DPUBLISH_DIR="$PWD\publish" installer\SvcForge.nsi
+makensis /DAPP_VERSION=0.1.0.0 /DPUBLISH_DIR="$PWD\publish" /DREPO_DIR="$PWD" installer\SvcForge.nsi
 # 产物：installer\out\SvcForge_0.1.0.0_x64.exe
 ```
 

@@ -62,6 +62,7 @@ jobs:
           & "${{ steps.nsis.outputs.makensis }}" `
             /DAPP_VERSION="${{ steps.ver.outputs.version }}" `
             /DPUBLISH_DIR="${{ github.workspace }}\publish" `
+            /DREPO_DIR="${{ github.workspace }}" `
             installer\SvcForge.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

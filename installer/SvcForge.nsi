@@ -20,8 +20,11 @@ Unicode true
 !ifndef PUBLISH_DIR
   !error "PUBLISH_DIR must be defined (dotnet publish output directory)"
 !endif
+!ifndef REPO_DIR
+  !error "REPO_DIR must be defined (repository root, absolute path)"
+!endif
 
-OutFile "installer\out\${APP_NAME}_${APP_VERSION}_x64.exe"
+OutFile "${REPO_DIR}\installer\out\${APP_NAME}_${APP_VERSION}_x64.exe"
 InstallDir "$PROGRAMFILES64\${APP_NAME}"
 InstallDirRegKey HKLM "${UNINST_KEY}" "InstallLocation"
 DirText "将安装到以下目录（程序需要管理员权限运行）："
@@ -36,8 +39,8 @@ AllowRootDirInstall false
 !include "FileFunc.nsh"
 
 !define MUI_ABORTWARNING
-!define MUI_ICON       "${__FILEDIR__}\..\SvcForge\Assets\app.ico"
-!define MUI_UNICON     "${__FILEDIR__}\..\SvcForge\Assets\app.ico"
+!define MUI_ICON       "${REPO_DIR}\SvcForge\Assets\app.ico"
+!define MUI_UNICON     "${REPO_DIR}\SvcForge\Assets\app.ico"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
