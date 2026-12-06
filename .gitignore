@@ -1,0 +1,83 @@
+# ============================================
+# RegService - .gitignore (dotnet / WPF / VS)
+# ============================================
+
+# ---- 构建输出 ----
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+artifacts/
+*.binlog
+
+# ---- Visual Studio / Rider / VS Code 用户文件 ----
+.vs/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# ---- 测试与覆盖率 ----
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+coverage*.info
+
+# ---- 打包产物 ----
+*.nupkg
+*.snupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+*.publishsettings
+Publish/
+*.pubxml
+!Directory.Build.props
+
+# ---- .NET 工具与缓存 ----
+dotnet-tools.json.lock
+tools/**/bin/
+tools/**/obj/
+
+# ---- NuGet ----
+*.nuget.props
+*.nuget.targets
+
+# ---- MSBuild / 临时 ----
+MSBuildProjectExtensionsPath*/
+*.tmp
+*.cache
+*.pidb
+*.pdb
+*.dll.log
+
+# ---- WPF 临时工程 ----
+*_wpftmp.csproj
+*_wpftmp/
+
+# ---- 一次性产物 ----
+_probe/
+visual/
+
+# ---- 操作系统 ----
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# ---- 凭据与本地配置（防误提交）----
+*.pfx
+*.pem
+*.key
+appsettings.Development.json
+secrets.json
+
+# ---- 说明 ----
+# RemoteDebugger/ 目录（msvsmon 等，约 78 MB）已按需求集成进项目并随构建输出。
+# 若希望仓库瘦身，可改为在下方取消注释排除，并在 README 中说明手动放置：
+# RegService/RemoteDebugger/

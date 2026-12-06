@@ -1,0 +1,87 @@
+# Windows 服务与计划任务管理工具（RegService）
+
+一款基于 **WPF / .NET 10** 的 Windows 桌面管理工具，用于把任意 `.exe` 可执行文件注册为 **Windows 服务**，或配置为 **计划任务** 开机/登录自动启动。支持注册、更新、删除、启动、停止，以及运行状态的查询与浏览。
+
+## 功能特性
+
+### Windows 服务选项卡
+- **注册服务**：选择/输入 exe 路径，指定启动参数、显示名称与描述。
+- **系统服务 / 用户服务**：可选 LocalSystem、NetworkService、LocalService、指定用户账户（需密码），或 Win8.1+ 的按登录用户运行（PerUser，使用 `StartServicePerUser` + 进程令牌启动）。
+- **启动方式**：自动、自动（延迟）、手动、禁用。
+- **更新配置**：通过 `ChangeServiceConfig` / `ChangeServiceConfig2` 修改已注册服务的配置。
+- **启动 / 停止 / 删除**：全部异步执行并后台轮询至稳定状态（30 秒超时），不阻塞界面。
+- **状态查看**：运行状态、进程 PID、启动类型、运行账户、服务类型、退出码、镜像路径；支持枚举本机服务、关键字过滤、仅看运行中。
+
+### 计划任务选项卡
+- **创建 / 更新任务**：exe 路径、启动参数、描述，触发方式支持开机启动、用户登录时、仅手动。
+- **运行账户**：SYSTEM、当前用户（S4U 不存密码）、指定用户+密码；可勾选"以最高权限运行"。
+- **启动 / 停止 / 删除**：启动即触发任务运行；停止 = 禁用任务并按映像路径结束其启动的进程；删除带二次确认。
+- **状态查看**：运行状态、启用状态、账户与登录方式、触发方式、上/下次运行时间、程序与参数；支持列表枚举、过滤与双击选中。
+
+### 其他
+- **管理员权限**：通过 `app.manifest` 要求 UAC 提权，启动时二次校验，未提权直接提示退出。
+- **内置远程调试器**：项目自带 Visual Studio Remote Debugger 分发（`RemoteDebugger\` 下 x64/x86/Appx，构建时原样输出到生成目录），可脱离本机 VS 安装独立部署 msvsmon.exe。
+- **msvsmon 参数预填**：路径识别为 `msvsmon.exe` 时自动填入推荐参数 `/noauth /anyuser /nosecuritywarn /nowowwarn /silent /timeout:2147483646`，允许随时修改。
+- **操作日志**：底部日志区记录每一步操作结果，跨线程安全写入。
+
+## 环境要求
+
+- Windows 10 / 11（PerUser 服务需 Windows 8.1+）
+- .NET 10 SDK（构建时）
+- 运行需管理员权限（自动弹出 UAC）
+
+## 构建与运行
+
+```bash
+dotnet build RegService/RegService.csproj -c Release
+dotnet run --project RegService/RegService.csproj
+```
+
+输出位于 `RegService\bin\Release\net10.0-windows\`，主程序为 `RegService.exe`。
+
+## NuGet 依赖
+
+| 包 | 用途 |
+|---|---|
+| System.ServiceProcess.ServiceController | 服务枚举（原生 EnumServicesStatus 封送在本机不稳定，改用 BCL 实现） |
+| TaskScheduler | Windows 任务计划程序 2.0 COM 封装 |
+
+## 项目结构
+
+```
+RegService/
+├─ RegService.slnx                 解决方案
+├─ LICENSE                         MIT 许可证
+├─ README.md                       本文档
+└─ RegService/
+   ├─ RegService.csproj            项目文件
+   ├─ app.manifest                 UAC 管理员清单 + DPI 感知
+   ├─ App.xaml / App.xaml.cs       应用入口、全局样式、管理员校验
+   ├─ MainWindow.xaml / .xaml.cs   主窗口（服务 / 计划任务两个选项卡）
+   ├─ Interop/
+   │  └─ NativeMethods.cs          advapi32 / kernel32 P/Invoke 声明
+   ├─ Services/
+   │  ├─ ServiceManager.cs         服务注册、配置、启停、状态查询
+   │  └─ TaskSchedulerService.cs   计划任务创建、启停、删除、查询
+   └─ Assets/
+      ├─ app.ico                   应用图标（多尺寸）
+      ├─ app-256.png               图标 256px 导出
+      └─ app-1024.png              图标 1024px 原图
+```
+
+`RemoteDebugger\` 目录（x64/x86/Appx）随项目附带，构建时按原目录结构拷贝到输出目录。
+
+## 使用建议与已知限制
+
+- **非服务程序**：`msvsmon.exe` 等普通程序不符合 SCM 服务协议，注册为服务后可能因未上报状态而报 1053 启动超时——这类程序请改用「计划任务」选项卡部署。
+- **停止计划任务**：任务计划程序本身没有"停止"概念，本工具的实现是禁用任务 + 按映像路径结束进程；若同名 exe 还有别的实例在跑，会一并结束，请注意。
+- **删除服务**：若服务正被占用，会标记为待删除，占用释放后由系统实际移除。
+
+## 许可与第三方组件
+
+- 本工具源码基于 [MIT License](LICENSE) 开源，Copyright © 2026 xiapeng01, Mica Apps。
+- `RemoteDebugger\` 目录为 Microsoft Visual Studio 远程调试组件，版权归 Microsoft，受 Visual Studio 许可条款约束，**不适用** 本项目的 MIT 许可；再分发时请注意合规。
+
+---
+
+*Mica Apps*

@@ -1,0 +1,51 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>RegService</RootNamespace>
+    <AssemblyName>RegService</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+
+    <!-- 每次构建自动生成版本号：0.1.<天数>.<秒数>
+         天数 = 距基准日期 2000-01-01 的整天数；秒数 = 构建时刻（00:00:00 起）的总秒数。
+         AssemblyVersion 固定为 0.1.0.0：WPF 标记编译对程序集版本校验严格且日期递增会触发
+         CS7035 告警，程序集标识保持稳定，四段自动版本体现在 Version / FileVersion / InformationalVersion。 -->
+    <AutoVersionEpoch>2000-01-01</AutoVersionEpoch>
+    <AutoVersionDays>$([System.Math]::Floor($([System.DateTime]::Now.Subtract($([System.DateTime]::Parse('$(AutoVersionEpoch)'))).TotalDays)))</AutoVersionDays>
+    <AutoVersionSeconds>$([System.Math]::Floor($([System.DateTime]::Now.TimeOfDay.TotalSeconds)))</AutoVersionSeconds>
+    <Version>0.1.$(AutoVersionDays).$(AutoVersionSeconds)</Version>
+    <FileVersion>0.1.$(AutoVersionDays).$(AutoVersionSeconds)</FileVersion>
+    <InformationalVersion>$(FileVersion)</InformationalVersion>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <!-- 一天内秒数可到 86399，超出 Win32 版本字段建议上限时编译器会给 CS7035 提示，
+         数值本身能正确写入，这里统一静默 -->
+    <NoWarn>$(NoWarn);CS7035</NoWarn>
+    <AssemblyTitle>Windows 服务与计划任务管理工具</AssemblyTitle>
+    <Company>Mica Apps</Company>
+    <Product>Windows 服务与计划任务管理工具</Product>
+    <Copyright>Copyright © 2026 xiapeng01, Mica Apps</Copyright>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="11.0.0" />
+    <PackageReference Include="TaskScheduler" Version="2.12.2" />
+  </ItemGroup>
+
+  <!-- 随项目附带的 Visual Studio 远程调试器分发（msvsmon.exe 等）。
+       构建时按原有目录结构完整拷贝到输出目录，源文件有更新才会覆盖。 -->
+  <ItemGroup>
+    <None Update="RemoteDebugger\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- 应用图标：exe 文件图标由 ApplicationIcon 嵌入；窗口标题栏图标以 WPF 资源方式引用 -->
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
+
+</Project>
