@@ -6,8 +6,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <RootNamespace>RegService</RootNamespace>
-    <AssemblyName>RegService</AssemblyName>
+    <RootNamespace>SvcForge</RootNamespace>
+    <AssemblyName>SvcForge</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
@@ -21,13 +21,14 @@
     <Version>0.1.$(AutoVersionDays).$(AutoVersionSeconds)</Version>
     <FileVersion>0.1.$(AutoVersionDays).$(AutoVersionSeconds)</FileVersion>
     <InformationalVersion>$(FileVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyVersion>0.1.0.0</AssemblyVersion>
     <!-- 一天内秒数可到 86399，超出 Win32 版本字段建议上限时编译器会给 CS7035 提示，
          数值本身能正确写入，这里统一静默 -->
     <NoWarn>$(NoWarn);CS7035</NoWarn>
-    <AssemblyTitle>Windows 服务与计划任务管理工具</AssemblyTitle>
+    <AssemblyTitle>SvcForge - Windows 服务与计划任务管理工具</AssemblyTitle>
     <Company>Mica Apps</Company>
-    <Product>Windows 服务与计划任务管理工具</Product>
+    <Product>SvcForge</Product>
     <Copyright>Copyright © 2026 xiapeng01, Mica Apps</Copyright>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>

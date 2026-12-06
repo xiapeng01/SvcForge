@@ -1,5 +1,5 @@
 # ============================================
-# RegService - .gitignore (dotnet / WPF / VS)
+# SvcForge - .gitignore (dotnet / WPF / VS)
 # ============================================
 
 # ---- 构建输出 ----
@@ -80,4 +80,4 @@ secrets.json
 # ---- 说明 ----
 # RemoteDebugger/ 目录（msvsmon 等，约 78 MB）已按需求集成进项目并随构建输出。
 # 若希望仓库瘦身，可改为在下方取消注释排除，并在 README 中说明手动放置：
-# RegService/RemoteDebugger/
+# SvcForge/RemoteDebugger/

@@ -1,7 +1,7 @@
 ﻿using System.Security.Principal;
 using System.Windows;
 
-namespace RegService;
+namespace SvcForge;
 
 public partial class App : Application
 {

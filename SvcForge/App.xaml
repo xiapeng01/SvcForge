@@ -1,7 +1,7 @@
-﻿<Application x:Class="RegService.App"
+﻿<Application x:Class="SvcForge.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:RegService">
+             xmlns:local="clr-namespace:SvcForge">
     <Application.Resources>
         <Style TargetType="Label">
             <Setter Property="VerticalAlignment" Value="Center"/>

@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace RegService.Interop;
+namespace SvcForge.Interop;
 
 /// <summary>
 /// advapi32 服务控制管理器 (SCM) 相关的 Win32 API 声明。

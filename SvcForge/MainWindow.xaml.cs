@@ -5,10 +5,10 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
-using RegService.Interop;
-using RegService.Services;
+using SvcForge.Interop;
+using SvcForge.Services;
 
-namespace RegService;
+namespace SvcForge;
 
 public partial class MainWindow : Window
 {

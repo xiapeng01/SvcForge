@@ -1,9 +1,9 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
-using RegService.Interop;
+using SvcForge.Interop;
 
-namespace RegService.Services;
+namespace SvcForge.Services;
 
 /// <summary>运行账户类型。</summary>
 public enum ServiceAccountKind

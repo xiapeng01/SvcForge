@@ -4,7 +4,7 @@ using System.Threading;
 using Microsoft.Win32.TaskScheduler;
 using WinTask = Microsoft.Win32.TaskScheduler.Task;
 
-namespace RegService.Services;
+namespace SvcForge.Services;
 
 /// <summary>计划任务的运行账户方式。</summary>
 public enum TaskAccountKind

@@ -1,4 +1,4 @@
-# Windows 服务与计划任务管理工具（RegService）
+# Windows 服务与计划任务管理工具（SvcForge）
 
 一款基于 **WPF / .NET 10** 的 Windows 桌面管理工具，用于把任意 `.exe` 可执行文件注册为 **Windows 服务**，或配置为 **计划任务** 开机/登录自动启动。支持注册、更新、删除、启动、停止，以及运行状态的查询与浏览。
 
@@ -33,11 +33,11 @@
 ## 构建与运行
 
 ```bash
-dotnet build RegService/RegService.csproj -c Release
-dotnet run --project RegService/RegService.csproj
+dotnet build SvcForge/SvcForge.csproj -c Release
+dotnet run --project SvcForge/SvcForge.csproj
 ```
 
-输出位于 `RegService\bin\Release\net10.0-windows\`，主程序为 `RegService.exe`。
+输出位于 `SvcForge\bin\Release\net10.0-windows\`，主程序为 `SvcForge.exe`。
 
 ## NuGet 依赖
 
@@ -49,12 +49,12 @@ dotnet run --project RegService/RegService.csproj
 ## 项目结构
 
 ```
-RegService/
-├─ RegService.slnx                 解决方案
+SvcForge/
+├─ SvcForge.slnx                 解决方案
 ├─ LICENSE                         MIT 许可证
 ├─ README.md                       本文档
-└─ RegService/
-   ├─ RegService.csproj            项目文件
+└─ SvcForge/
+   ├─ SvcForge.csproj            项目文件
    ├─ app.manifest                 UAC 管理员清单 + DPI 感知
    ├─ App.xaml / App.xaml.cs       应用入口、全局样式、管理员校验
    ├─ MainWindow.xaml / .xaml.cs   主窗口（服务 / 计划任务两个选项卡）
