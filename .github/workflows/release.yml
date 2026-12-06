@@ -1,0 +1,89 @@
+name: Release
+
+# 每次推送到 main 自动构建 NSIS 安装包并发布 GitHub Release；也可在 Actions 页面手动触发。
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build & Release (Windows x64)
+    runs-on: windows-latest
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Publish (self-contained, win-x64)
+        run: dotnet publish SvcForge/SvcForge.csproj -c Release -r win-x64 --self-contained true -o publish
+
+      - name: Read assembly version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Get-Item publish/SvcForge.dll).VersionInfo.FileVersion
+          if (-not $v) { Write-Error "FileVersion not found"; exit 1 }
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Locate NSIS (makensis)
+        id: nsis
+        shell: pwsh
+        run: |
+          $makensis = Join-Path ${env:ProgramFiles(x86)} "NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) {
+            $makensis = Join-Path $env:ProgramFiles "NSIS\makensis.exe"
+          }
+          if (-not (Test-Path $makensis)) {
+            choco install nsis -y --no-progress
+            $makensis = Join-Path ${env:ProgramFiles(x86)} "NSIS\makensis.exe"
+          }
+          if (-not (Test-Path $makensis)) { Write-Error "makensis.exe not found"; exit 1 }
+          "makensis=$makensis" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installer\out | Out-Null
+          & "${{ steps.nsis.outputs.makensis }}" `
+            /DAPP_VERSION="${{ steps.ver.outputs.version }}" `
+            /DPUBLISH_DIR="${{ github.workspace }}\publish" `
+            installer\SvcForge.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify installer artifact
+        shell: pwsh
+        run: |
+          $pkg = "installer\out\SvcForge_${{ steps.ver.outputs.version }}_x64.exe"
+          if (-not (Test-Path $pkg)) { Write-Error "installer not produced: $pkg"; exit 1 }
+          "size={0:N1} MB" -f ((Get-Item $pkg).Length / 1MB)
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: SvcForge ${{ steps.ver.outputs.version }}
+          body: |
+            由 GitHub Actions 在推送 main 后自动构建发布。
+
+            - Commit：`${{ github.sha }}`
+            - 平台：Windows x64（self-contained，无需预装 .NET 运行时）
+            - 内含 Visual Studio Remote Debugger 组件（安装目录 `RemoteDebugger\`）
+            - 运行本程序需管理员权限（安装时会自动请求 UAC）
+          files: installer/out/SvcForge_${{ steps.ver.outputs.version }}_x64.exe
+          make_latest: true
+          prerelease: false

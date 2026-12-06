@@ -31,6 +31,8 @@ coverage*.info
 # ---- 打包产物 ----
 *.nupkg
 *.snupkg
+publish/
+installer/out/
 **/[Pp]ackages/*
 !**/[Pp]ackages/build/
 *.publishsettings

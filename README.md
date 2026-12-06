@@ -39,6 +39,26 @@ dotnet run --project SvcForge/SvcForge.csproj
 
 输出位于 `SvcForge\bin\Release\net10.0-windows\`，主程序为 `SvcForge.exe`。
 
+## 发布安装包（GitHub Actions）
+
+推送到 `main` 后，Actions 工作流 `.github/workflows/release.yml` 会自动：
+
+1. `dotnet publish -r win-x64 --self-contained`（用户无需安装 .NET 运行时）；
+2. 用 **NSIS**（`installer\SvcForge.nsi`）打成带卸载器的安装包 `SvcForge_<版本>_x64.exe`（LZMA 压缩）；
+3. 以 `v<版本>` 标签创建 GitHub Release 并附上安装包，可在 [Releases](https://github.com/xiapeng01/SvcForge/releases) 下载。
+
+版本号由构建时间自动生成（0.1.<距 2000-01-01 天数>.<当日秒数>），因此每次推送的 Release 都是新版本；也可在 Actions 页面手动触发 `Release` 工作流。
+
+本地打安装包需要先安装 [NSIS](https://nsis.sourceforge.io/Download)，然后在仓库根目录执行：
+
+```powershell
+dotnet publish SvcForge/SvcForge.csproj -c Release -r win-x64 --self-contained true -o publish
+makensis /DAPP_VERSION=0.1.0.0 /DPUBLISH_DIR="$PWD\publish" installer\SvcForge.nsi
+# 产物：installer\out\SvcForge_0.1.0.0_x64.exe
+```
+
+> 提示：新编译的未签名 exe 可能被杀软（如 Kaspersky 的 `Sdum.gen` 启发式规则）误报——程序需要管理员权限、直接调用 SCM 服务 API 均属管理工具的正常行为。发布前将目录加入杀软排除项即可，正式分发可考虑代码签名。
+
 ## NuGet 依赖
 
 | 包 | 用途 |
@@ -51,6 +71,8 @@ dotnet run --project SvcForge/SvcForge.csproj
 ```
 SvcForge/
 ├─ SvcForge.slnx                 解决方案
+├─ .github/workflows/release.yml CI：推送后自动构建并发布安装包
+├─ installer/SvcForge.nsi        NSIS 安装包脚本
 ├─ LICENSE                         MIT 许可证
 ├─ README.md                       本文档
 └─ SvcForge/
