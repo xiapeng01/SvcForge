@@ -24,6 +24,7 @@ Unicode true
   !error "REPO_DIR must be defined (repository root, absolute path)"
 !endif
 
+!mkdir "${REPO_DIR}\installer\out"
 OutFile "${REPO_DIR}\installer\out\${APP_NAME}_${APP_VERSION}_x64.exe"
 InstallDir "$PROGRAMFILES64\${APP_NAME}"
 InstallDirRegKey HKLM "${UNINST_KEY}" "InstallLocation"
@@ -60,14 +61,10 @@ AllowRootDirInstall false
 Name "${APP_NAME} ${APP_VERSION}"
 
 VIProductVersion "${APP_VERSION}"
-VIAddVersionKey /LANG=2052 "ProductName"     "${APP_NAME}"
-VIAddVersionKey /LANG=2052 "ProductVersion"  "${APP_VERSION}"
-VIAddVersionKey /LANG=2052 "CompanyName"     "${APP_PUBLISHER}"
-VIAddVersionKey /LANG=2052 "LegalCopyright"  "Copyright (c) 2026 xiapeng01, ${APP_PUBLISHER} (MIT)"
-VIAddVersionKey /LANG=2052 "FileDescription" "${APP_NAME} 安装程序"
-VIAddVersionKey /LANG=2052 "FileVersion"     "${APP_VERSION}"
 VIAddVersionKey "ProductName"     "${APP_NAME}"
+VIAddVersionKey "ProductVersion"  "${APP_VERSION}"
 VIAddVersionKey "CompanyName"     "${APP_PUBLISHER}"
+VIAddVersionKey "LegalCopyright"  "Copyright (c) 2026 xiapeng01, ${APP_PUBLISHER} (MIT)"
 VIAddVersionKey "FileDescription" "${APP_NAME} Installer"
 VIAddVersionKey "FileVersion"     "${APP_VERSION}"
 
