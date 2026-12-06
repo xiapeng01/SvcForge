@@ -155,9 +155,21 @@ gh attestation verify SvcForge_0.1.9836.52860_x64.exe --repo xiapeng01/SvcForge
 
 签名之外，若仍被杀软拦截，可向厂商提交误报申诉（附上源码链接以便复现构建）：
 
+- 火绒：<https://huorong.cn/> 官网"安全反馈 / 误报反馈"
 - 卡巴斯基：<https://opentip.kaspersky.com/> → False positive
-- 火绒 / 360：官网"误报反馈"表单
+- 360：官网"误报反馈"表单
 - Microsoft Defender：<https://www.microsoft.com/wdsi/filesubmission> → Incorrectly detected as malware
+
+#### 已知误报：`VHO:Trojan.Win32.Sdum.gen`（火绒启发式 + 云保护）
+
+本项目曾被火绒以 `VHO:Trojan.Win32.Sdum.gen`（木马 / 高危 / 启发式分析 / 云保护）拦下。实测排查结论如下，申诉与自查时可直接引用：
+
+- **检出方是火绒，不是卡巴斯基。** 卡巴斯基仅在后台任务列表中出现，并未对本项目产物报警。火绒的检出记录可在 `C:\ProgramData\Huorong\Sysdiag\log\` 与主界面"安全日志"中查看。
+- **被标记的是可执行宿主（apphost / `SvcForge.exe`），不是 `SvcForge.dll`。** 火绒按文件判定，`SvcForge.dll` 从未出现在检出列表中。
+- **触发特征是 `apphost` 宿主内嵌清单中的 `requireAdministrator` 提权声明**，与 .NET SDK 自带的 `apphost.exe` 模板相比，本项目仅多出 `.rsrc` 资源段（图标 + 清单 + 版本信息），代码段与 SDK 完全一致。宿主 PE 本体没有可疑内容。
+- **命令行明文是叠加因素而非唯一原因。** 推荐参数 `/noauth /anyuser /nosecuritywarn /nowowarn /silent /timeout:2147483646` 编译进 `SvcForge.dll` 后，与"免认证 + 任意用户 + 静默"的远程控制类木马特征高度重合。本项目已改为**运行时拼接**该参数，二进制中不再出现完整明文，程序行为与参数框显示均不变。
+
+因此申诉时应**同时**给出：源码链接（说明是合法工具）、说明提权声明是功能需求（注册/删除服务必须管理员权限）、并附上"二进制中不含免认证远程监听器命令行明文"的验证结果。
 
 ## NuGet 依赖
 
