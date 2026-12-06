@@ -10,27 +10,38 @@
     <AssemblyName>SvcForge</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <AssemblyTitle>SvcForge - Windows 服务与计划任务管理工具</AssemblyTitle>
+    <Company>Mica Apps</Company>
+    <Product>SvcForge</Product>
+    <Copyright>Copyright © 2026 xiapeng01, Mica Apps</Copyright>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
 
-    <!-- 每次构建自动生成版本号：0.1.<天数>.<秒数>
-         天数 = 距基准日期 2000-01-01 的整天数；秒数 = 构建时刻（00:00:00 起）的总秒数。
-         AssemblyVersion 固定为 0.1.0.0：WPF 标记编译对程序集版本校验严格且日期递增会触发
-         CS7035 告警，程序集标识保持稳定，四段自动版本体现在 Version / FileVersion / InformationalVersion。 -->
+  <!-- 版本号策略（区分 Debug / Release）：
+       Debug   → 固定 0.1.0.0。同一份源码重复构建产出字节一致的二进制，文件哈希稳定，
+                  杀软云端的信誉可以累积；否则每次构建都是"全新文件"，会被启发式引擎
+                  反复当成未知文件重新判定（如 Kaspersky / 火绒 的 Sdum.gen 规则）。
+       Release → 0.1.<距 2000-01-01 天数>.<当日秒数>，每次发布都是新版本号。
+       AssemblyVersion 固定为 0.1.0.0：WPF 标记编译对程序集版本校验严格且日期递增会触发
+       CS7035 告警，程序集标识保持稳定，四段自动版本体现在 Version / FileVersion / InformationalVersion。 -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <AutoVersionEpoch>2000-01-01</AutoVersionEpoch>
     <AutoVersionDays>$([System.Math]::Floor($([System.DateTime]::Now.Subtract($([System.DateTime]::Parse('$(AutoVersionEpoch)'))).TotalDays)))</AutoVersionDays>
     <AutoVersionSeconds>$([System.Math]::Floor($([System.DateTime]::Now.TimeOfDay.TotalSeconds)))</AutoVersionSeconds>
-    <Version>0.1.$(AutoVersionDays).$(AutoVersionSeconds)</Version>
-    <FileVersion>0.1.$(AutoVersionDays).$(AutoVersionSeconds)</FileVersion>
+    <BuildVersion>0.1.$(AutoVersionDays).$(AutoVersionSeconds)</BuildVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' != 'Release'">
+    <BuildVersion>0.1.0.0</BuildVersion>
+  </PropertyGroup>
+  <PropertyGroup>
+    <Version>$(BuildVersion)</Version>
+    <FileVersion>$(BuildVersion)</FileVersion>
     <InformationalVersion>$(FileVersion)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyVersion>0.1.0.0</AssemblyVersion>
     <!-- 一天内秒数可到 86399，超出 Win32 版本字段建议上限时编译器会给 CS7035 提示，
          数值本身能正确写入，这里统一静默 -->
     <NoWarn>$(NoWarn);CS7035</NoWarn>
-    <AssemblyTitle>SvcForge - Windows 服务与计划任务管理工具</AssemblyTitle>
-    <Company>Mica Apps</Company>
-    <Product>SvcForge</Product>
-    <Copyright>Copyright © 2026 xiapeng01, Mica Apps</Copyright>
-    <LangVersion>latest</LangVersion>
   </PropertyGroup>
 
   <ItemGroup>

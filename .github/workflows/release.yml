@@ -5,9 +5,26 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      sign:
+        description: "签名策略：auto=已配置 SignPath 则签名 / off=不签名 / required=必须签名（未配置则失败）"
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - "off"
+          - required
 
 permissions:
   contents: write
+  # SignPath 的 action 需要读取本次运行的 artifact 元数据并下载签名结果
+  actions: read
+  # GitHub Attestations：用 OIDC 换取短期 Sigstore 证书生成 provenance 证明，
+  # 全程无密钥、无需人工介入，产物可被 gh attestation verify 验证来源
+  id-token: write
+  attestations: write
+  artifact-metadata: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -50,6 +67,122 @@ jobs:
           Compress-Archive -Path SvcForge\RemoteDebugger -DestinationPath $zip -CompressionLevel Optimal
           "debugger zip: {0:N1} MB" -f ((Get-Item $zip).Length / 1MB)
 
+      # ---------------------------------------------------------------
+      # 代码签名（SignPath Foundation，开源项目免费）
+      #
+      # 未配置 secret/变量时整体跳过，发布流程与未接入签名时完全一致。
+      # 申请与配置步骤见 README「代码签名」一节。
+      #
+      #   Secret : SIGNPATH_API_TOKEN
+      #   Variables: SIGNPATH_ORGANIZATION_ID / SIGNPATH_PROJECT_SLUG /
+      #              SIGNPATH_SIGNING_POLICY /
+      #              SIGNPATH_ARTIFACT_CONFIG_APP / SIGNPATH_ARTIFACT_CONFIG_INSTALLER
+      # ---------------------------------------------------------------
+      - name: Resolve signing configuration
+        id: signcfg
+        shell: pwsh
+        env:
+          SIGNING_MODE: ${{ inputs.sign || 'auto' }}
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_SIGNING_POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY }}
+          SIGNPATH_ARTIFACT_CONFIG_APP: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_APP }}
+          SIGNPATH_ARTIFACT_CONFIG_INSTALLER: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_INSTALLER }}
+        run: |
+          $mode = $env:SIGNING_MODE
+          if (-not $mode) { $mode = "auto" }
+
+          # 提交签名请求的必需项，缺任何一个都无法工作
+          $required = [ordered]@{
+            "secret SIGNPATH_API_TOKEN" = $env:SIGNPATH_API_TOKEN
+            "variable SIGNPATH_ORGANIZATION_ID" = $env:SIGNPATH_ORGANIZATION_ID
+            "variable SIGNPATH_PROJECT_SLUG" = $env:SIGNPATH_PROJECT_SLUG
+            "variable SIGNPATH_SIGNING_POLICY" = $env:SIGNPATH_SIGNING_POLICY
+            "variable SIGNPATH_ARTIFACT_CONFIG_INSTALLER" = $env:SIGNPATH_ARTIFACT_CONFIG_INSTALLER
+          }
+          $missing = @($required.GetEnumerator() |
+            Where-Object { [string]::IsNullOrWhiteSpace($_.Value) } |
+            ForEach-Object { $_.Key })
+
+          $enabled = $false
+          $signApp = $false
+          $signInstaller = $false
+
+          if ($mode -eq "off") {
+            Write-Host "签名策略 off：本次发布不进行 Authenticode 签名。"
+          } elseif ($missing.Count -gt 0) {
+            if ($mode -eq "required") {
+              throw ("签名配置不完整，无法继续：" + ($missing -join "、"))
+            }
+            Write-Host ("未配置 SignPath（缺少 " + ($missing -join "、") + "），本次发布跳过 Authenticode 签名。")
+          } else {
+            $enabled = $true
+            $signInstaller = $true
+            if (-not [string]::IsNullOrWhiteSpace($env:SIGNPATH_ARTIFACT_CONFIG_APP)) {
+              $signApp = $true
+            } else {
+              Write-Host "未配置 SIGNPATH_ARTIFACT_CONFIG_APP：仅签署安装包，跳过应用内二进制（只需一次人工批准）。"
+            }
+          }
+
+          "enabled=$($enabled.ToString().ToLower())"    | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "mode=$mode"                                   | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "sign_app=$($signApp.ToString().ToLower())"   | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "sign_installer=$($signInstaller.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      # ---------- 第 1 轮：签署本项目自己的程序文件 ----------
+      # 只签 SvcForge.exe（apphost）与 SvcForge.dll（托管程序集），
+      # 不签 self-contained 目录下的 .NET 运行时 DLL——那是第三方组件，
+      # 既拖慢流程，也不应盖上本项目的 OSS 证书。
+      #
+      # release-signing 需人工批准，action 长时间阻塞会拖垮发布，
+      # 因此限时等待并允许失败：超时/被拒则跳过签名继续发布（required 模式除外）。
+      - name: Upload unsigned app binaries
+        id: upload-app
+        if: steps.signcfg.outputs.sign_app == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-app-${{ steps.ver.outputs.version }}
+          path: |
+            publish/SvcForge.exe
+            publish/SvcForge.dll
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign app binaries (SignPath)
+        id: sign-app
+        if: steps.signcfg.outputs.sign_app == 'true'
+        continue-on-error: true
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_APP }}
+          github-artifact-id: ${{ steps.upload-app.outputs.artifact-id }}
+          wait-for-completion: true
+          # 人工批准最长等待 25 分钟，超时后降级为未签名发布
+          wait-for-completion-timeout-in-seconds: 1500
+          output-artifact-directory: ${{ github.workspace }}/signed-app
+
+      - name: Apply signed app binaries
+        if: steps.sign-app.outcome == 'success'
+        shell: pwsh
+        run: |
+          $src = Join-Path $env:GITHUB_WORKSPACE "signed-app"
+          $dst = Join-Path $env:GITHUB_WORKSPACE "publish"
+          if (-not (Test-Path $src)) { throw "signed-app 目录不存在，签名结果未回传" }
+          # 按文件名回填，不依赖 ZIP 内的目录层级
+          foreach ($name in @("SvcForge.exe", "SvcForge.dll")) {
+            $f = Get-ChildItem -Path $src -Recurse -File -Filter $name | Select-Object -First 1
+            if (-not $f) { throw "签名结果中缺少 $name" }
+            Copy-Item -Force $f.FullName (Join-Path $dst $name)
+            Write-Host "已回填签名文件: $name"
+          }
+
+      # ---------- 打包（使用已签名的程序文件） ----------
       - name: Locate NSIS (makensis)
         id: nsis
         shell: pwsh
@@ -84,6 +217,109 @@ jobs:
           "size={0:N1} MB" -f ((Get-Item $pkg).Length / 1MB)
           if (Test-Path "publish\RemoteDebugger") { Write-Error "main publish must NOT contain RemoteDebugger"; exit 1 }
 
+      # ---------- 第 2 轮：签署安装包本身 ----------
+      - name: Upload unsigned installer
+        id: upload-installer
+        if: steps.signcfg.outputs.sign_installer == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-installer-${{ steps.ver.outputs.version }}
+          path: installer/out/SvcForge_${{ steps.ver.outputs.version }}_x64.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign installer (SignPath)
+        id: sign-installer
+        if: steps.signcfg.outputs.sign_installer == 'true'
+        continue-on-error: true
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_INSTALLER }}
+          github-artifact-id: ${{ steps.upload-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 1500
+          output-artifact-directory: ${{ github.workspace }}/signed-installer
+
+      - name: Apply signed installer
+        if: steps.sign-installer.outcome == 'success'
+        shell: pwsh
+        run: |
+          $src = Join-Path $env:GITHUB_WORKSPACE "signed-installer"
+          if (-not (Test-Path $src)) { throw "signed-installer 目录不存在，签名结果未回传" }
+          $file = Get-ChildItem -Path $src -Recurse -File -Filter "SvcForge_*_x64.exe" | Select-Object -First 1
+          if (-not $file) {
+            $file = Get-ChildItem -Path $src -Recurse -File | Select-Object -First 1
+          }
+          if (-not $file) { throw "签名结果中没有安装包" }
+          $target = "installer\out\SvcForge_${{ steps.ver.outputs.version }}_x64.exe"
+          Copy-Item -Force $file.FullName $target
+          "signed installer: $target"
+
+      - name: Verify signatures
+        if: steps.signcfg.outputs.enabled == 'true'
+        shell: pwsh
+        env:
+          SIGN_MODE: ${{ steps.signcfg.outputs.mode }}
+          APP_SIGNED: ${{ steps.sign-app.outcome == 'success' }}
+          INSTALLER_SIGNED: ${{ steps.sign-installer.outcome == 'success' }}
+        run: |
+          # 只校验实际走完签名流程的产物；未获批准的产物降级为未签名发布
+          $targets = @()
+          if ($env:APP_SIGNED -eq "true") { $targets += "publish\SvcForge.exe" }
+          if ($env:INSTALLER_SIGNED -eq "true") { $targets += "installer\out\SvcForge_${{ steps.ver.outputs.version }}_x64.exe" }
+
+          $failed = $false
+          foreach ($t in $targets) {
+            if (-not (Test-Path $t)) { Write-Host "缺失: $t"; $failed = $true; continue }
+            $sig = Get-AuthenticodeSignature $t
+            if (-not $sig.SignerCertificate) {
+              Write-Host "未签名: $t"
+              $failed = $true
+              continue
+            }
+            Write-Host ("{0} → {1} (Status={2})" -f $t, $sig.SignerCertificate.Subject, $sig.Status)
+            # test-signing 策略使用测试证书，Windows 不信任，Status 不会是 Valid
+            if ($sig.Status -ne "Valid") {
+              Write-Host "  注意：签名状态非 Valid（测试证书属正常现象），发布方 $($sig.SignerCertificate.Subject)"
+            }
+          }
+
+          if ($failed) {
+            if ($env:SIGN_MODE -eq "required") { throw "签名校验失败，终止发布" }
+            Write-Host "签名校验未通过，但签名策略为 auto，继续发布未签名产物。"
+          }
+          if ($targets.Count -eq 0) {
+            if ($env:SIGN_MODE -eq "required") { throw "未获得任何已签名产物，终止发布" }
+            Write-Host "本次没有产物完成签名，将发布未签名产物。"
+          }
+
+      # ---------- 自动签名（provenance）：全程无密钥、无需人工介入 ----------
+      # Sigstore 短期证书 + Rekor 透明日志，用 OIDC 换取，不接触任何长期私钥。
+      # 注意：这证明的是"由本仓库的 CI 构建"，不是 Windows 认可的发布者身份，
+      # 因此不替代 Authenticode 签名，但可让用户独立验证产物来源。
+      - name: Attest build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            installer/out/SvcForge_${{ steps.ver.outputs.version }}_x64.exe
+            publish/SvcForge.exe
+          # storage record 仅支持组织所属仓库，本仓库为个人仓库，显式关闭
+          create-storage-record: false
+
+      - name: Generate checksums
+        shell: pwsh
+        run: |
+          # 只为主安装包生成校验值；RemoteDebugger 组件包是微软专有再分发件，不参与本项目签名
+          $pkg = "installer\out\SvcForge_${{ steps.ver.outputs.version }}_x64.exe"
+          $hash = (Get-FileHash $pkg -Algorithm SHA256).Hash.ToLower()
+          $line = "{0}  {1}" -f $hash, (Split-Path $pkg -Leaf)
+          $line | Out-File -FilePath installer\out\checksums.txt -Encoding utf8
+          $line
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -99,8 +335,24 @@ jobs:
               需要把 msvsmon 注册为服务/计划任务的，请下载并解压
               `SvcForge_<版本>_RemoteDebugger_x64.zip` 到本机任意目录后，在程序中指向其中的 msvsmon.exe。
               该组件版权归 Microsoft，受 Visual Studio 许可条款约束。
+            - SHA-256 校验值见附件 `checksums.txt`。
+
+            ### 来源验证
+
+            本发行版附带 GitHub 构建来源证明（SLSA provenance，由 Sigstore 签名）。验证下载的文件确实由本仓库的 CI 构建：
+
+            ```
+            gh attestation verify SvcForge_${{ steps.ver.outputs.version }}_x64.exe --repo xiapeng01/SvcForge
+            ```
+
+            > 这证明产物的**构建来源**，不表示 Windows 认可的文件发布者身份。
+
+            ### 签名状态
+
+            ${{ steps.sign-installer.outcome == 'success' && '安装包已通过 SignPath Foundation 完成 Authenticode 签名（发布方 SignPath Foundation）。' || '本发行版未做 Authenticode 签名（签名需人工批准，本次未获批准或未启用）。' }}
           files: |
             installer/out/SvcForge_${{ steps.ver.outputs.version }}_x64.exe
             installer/out/SvcForge_${{ steps.ver.outputs.version }}_RemoteDebugger_x64.zip
+            installer/out/checksums.txt
           make_latest: true
           prerelease: false
