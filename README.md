@@ -20,7 +20,7 @@
 
 ### 其他
 - **管理员权限**：通过 `app.manifest` 要求 UAC 提权，启动时二次校验，未提权直接提示退出。
-- **内置远程调试器**：项目自带 Visual Studio Remote Debugger 分发（`RemoteDebugger\` 下 x64/x86/Appx，构建时原样输出到生成目录），可脱离本机 VS 安装独立部署 msvsmon.exe。
+- **远程调试器支持**：项目自带 Visual Studio Remote Debugger 分发（`RemoteDebugger\` 下 x64/x86/Appx）。本地构建时按原目录结构拷贝到输出目录，可直接调试；**正式发布安装包不再捆绑该组件**（免认证远程监听器与提权工具捆绑是杀软误报的最大来源），改为 Releases 中独立的 `SvcForge_<版本>_RemoteDebugger_x64.zip` 可选组件包，下载解压后在程序中指向其中的 `msvsmon.exe` 即可。
 - **msvsmon 参数预填**：路径识别为 `msvsmon.exe` 时自动填入推荐参数 `/noauth /anyuser /nosecuritywarn /nowowwarn /silent /timeout:2147483646`，允许随时修改。
 - **操作日志**：底部日志区记录每一步操作结果，跨线程安全写入。
 
@@ -52,7 +52,7 @@ dotnet run --project SvcForge/SvcForge.csproj
 本地打安装包需要先安装 [NSIS](https://nsis.sourceforge.io/Download)，然后在仓库根目录执行：
 
 ```powershell
-dotnet publish SvcForge/SvcForge.csproj -c Release -r win-x64 --self-contained true -o publish
+dotnet publish SvcForge/SvcForge.csproj -c Release -r win-x64 --self-contained true -p:IncludeRemoteDebugger=false -o publish
 makensis /DAPP_VERSION=0.1.0.0 /DPUBLISH_DIR="$PWD\publish" /DREPO_DIR="$PWD" installer\SvcForge.nsi
 # 产物：installer\out\SvcForge_0.1.0.0_x64.exe
 ```
@@ -91,7 +91,7 @@ SvcForge/
       └─ app-1024.png              图标 1024px 原图
 ```
 
-`RemoteDebugger\` 目录（x64/x86/Appx）随项目附带，构建时按原目录结构拷贝到输出目录。
+`RemoteDebugger\` 目录（x64/x86/Appx）保留在源码树中：本地构建默认拷贝到输出目录；发布产物需加 `-p:IncludeRemoteDebugger=false` 排除，另打独立 zip 组件包（见 GitHub Actions 工作流）。
 
 ## 使用建议与已知限制
 

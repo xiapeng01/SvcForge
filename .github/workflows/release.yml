@@ -30,7 +30,9 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Publish (self-contained, win-x64)
-        run: dotnet publish SvcForge/SvcForge.csproj -c Release -r win-x64 --self-contained true -o publish
+        # 主程序不带 RemoteDebugger：免认证远程监听器捆绑在提权工具里
+        # 是杀软启发式误报的最大权重项，调试器改为单独组件包发布。
+        run: dotnet publish SvcForge/SvcForge.csproj -c Release -r win-x64 --self-contained true -p:IncludeRemoteDebugger=false -o publish
 
       - name: Read assembly version
         id: ver
@@ -39,6 +41,14 @@ jobs:
           $v = (Get-Item publish/SvcForge.dll).VersionInfo.FileVersion
           if (-not $v) { Write-Error "FileVersion not found"; exit 1 }
           "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Package Remote Debugger (separate component)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installer\out | Out-Null
+          $zip = "installer\out\SvcForge_${{ steps.ver.outputs.version }}_RemoteDebugger_x64.zip"
+          Compress-Archive -Path SvcForge\RemoteDebugger -DestinationPath $zip -CompressionLevel Optimal
+          "debugger zip: {0:N1} MB" -f ((Get-Item $zip).Length / 1MB)
 
       - name: Locate NSIS (makensis)
         id: nsis
@@ -72,6 +82,7 @@ jobs:
           $pkg = "installer\out\SvcForge_${{ steps.ver.outputs.version }}_x64.exe"
           if (-not (Test-Path $pkg)) { Write-Error "installer not produced: $pkg"; exit 1 }
           "size={0:N1} MB" -f ((Get-Item $pkg).Length / 1MB)
+          if (Test-Path "publish\RemoteDebugger") { Write-Error "main publish must NOT contain RemoteDebugger"; exit 1 }
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -83,8 +94,13 @@ jobs:
 
             - Commit：`${{ github.sha }}`
             - 平台：Windows x64（self-contained，无需预装 .NET 运行时）
-            - 内含 Visual Studio Remote Debugger 组件（安装目录 `RemoteDebugger\`）
             - 运行本程序需管理员权限（安装时会自动请求 UAC）
-          files: installer/out/SvcForge_${{ steps.ver.outputs.version }}_x64.exe
+            - **Visual Studio 远程调试组件（RemoteDebugger）不再随主安装包分发**，
+              需要把 msvsmon 注册为服务/计划任务的，请下载并解压
+              `SvcForge_<版本>_RemoteDebugger_x64.zip` 到本机任意目录后，在程序中指向其中的 msvsmon.exe。
+              该组件版权归 Microsoft，受 Visual Studio 许可条款约束。
+          files: |
+            installer/out/SvcForge_${{ steps.ver.outputs.version }}_x64.exe
+            installer/out/SvcForge_${{ steps.ver.outputs.version }}_RemoteDebugger_x64.zip
           make_latest: true
           prerelease: false

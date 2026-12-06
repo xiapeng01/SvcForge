@@ -38,10 +38,21 @@
     <PackageReference Include="TaskScheduler" Version="2.12.2" />
   </ItemGroup>
 
+  <!-- 远程调试器开关：默认 true（本地开发/调试直接可用）。
+       CI 发布主安装包时传 -p:IncludeRemoteDebugger=false，
+       产物不含 RemoteDebugger\，避免"提权工具捆绑免认证远程监听器"
+       触发杀软启发式误报；调试器改为单独的组件包供自愿下载安装。 -->
+  <PropertyGroup>
+    <IncludeRemoteDebugger Condition="'$(IncludeRemoteDebugger)' == ''">true</IncludeRemoteDebugger>
+  </PropertyGroup>
+
   <!-- 随项目附带的 Visual Studio 远程调试器分发（msvsmon.exe 等）。
-       构建时按原有目录结构完整拷贝到输出目录，源文件有更新才会覆盖。 -->
-  <ItemGroup>
-    <None Update="RemoteDebugger\**\*" CopyToOutputDirectory="PreserveNewest" />
+       开关开启时按原有目录结构拷贝到输出目录，源文件有更新才会覆盖。 -->
+  <ItemGroup Condition="'$(IncludeRemoteDebugger)' == 'true'">
+    <None Update="RemoteDebugger\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IncludeRemoteDebugger)' != 'true'">
+    <None Update="RemoteDebugger\**\*" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
   <!-- 应用图标：exe 文件图标由 ApplicationIcon 嵌入；窗口标题栏图标以 WPF 资源方式引用 -->
